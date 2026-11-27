@@ -68,6 +68,20 @@ function App() {
       alert(`Eroare: ${error}`);
     }
   };
+  
+  useEffect(() => {
+    const startBackend = async () => {
+      const command = Command.sidecar('bin/GameTranslatorLogic');
+      command.stdout.on('data', line => console.log(`C# Info: ${line}`));
+      command.stderr.on('data', line => console.error(`C# Error: ${line}`));
+
+      await command.spawn();
+      console.log('Backend started');
+
+      await new Promise(resolve => setTimeout(resolve, 2000));
+    }
+    void startBackend();
+  }, []);
 
   useEffect(() => {
     if (isTauri()) {
@@ -77,17 +91,9 @@ function App() {
 
   useEffect(() => {
     const fetchGames = async () => {
+      localStorage.setItem('hasFetched', "1");
       setLoading(true);
       try {
-        const command = Command.sidecar('bin/GameTranslatorLogic');
-        command.stdout.on('data', line => console.log(`C# Info: ${line}`));
-        command.stderr.on('data', line => console.error(`C# Error: ${line}`));
-
-        await command.spawn();
-        console.log('Backend started');
-
-        await new Promise(resolve => setTimeout(resolve, 2000));
-
         const steamResponse = await fetch("http://localhost:5000/SteamGames");
         const epicGamesResponse = await fetch("http://localhost:5000/EpicGames");
 
@@ -125,7 +131,18 @@ function App() {
         setLoading(false);
       }
     };
-    void fetchGames();
+    
+    if (localStorage.getItem('hasFetched') === null){
+      void fetchGames();
+    }
+    else {
+      const savedGames = localStorage.getItem('manualGames');
+      if (savedGames !== null){
+        const allGames: Game[] = JSON.parse(savedGames);
+        setGames(allGames);
+        setFoundGames(true);
+      }
+    }
   }, []);
 
   useEffect(() => {
@@ -285,6 +302,10 @@ function App() {
     setMinimizeOnLaunch(checked);
     localStorage.setItem('minimizeOnLaunch', JSON.stringify(checked));
   }
+  
+  const handleGameRemove = async (executablePath: string) => {
+    setGames(prev => (prev.filter(g => (g.executablePath !== executablePath))));
+  };
 
   return (
     <div className={`Container ${!isDarkMode ? "light-mode" : ""}`}>
@@ -335,7 +356,7 @@ function App() {
                 foundGames ? (
                     <div className="GamesGrid">
                       {Games.map((game, index) => (
-                          <GameCardItem key={index} game={game} onTranslationComplete={markAsTranslated} />
+                          <GameCardItem key={index} game={game} onTranslationComplete={markAsTranslated} onRemove={handleGameRemove} />
                       ))}
                     </div>
                 ) : (

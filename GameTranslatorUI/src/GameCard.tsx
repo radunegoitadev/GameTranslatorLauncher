@@ -1,6 +1,7 @@
 import React, { useState } from "react";
-import {message} from '@tauri-apps/plugin-dialog';
+import {ask, message} from '@tauri-apps/plugin-dialog';
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import {CircleX} from "lucide-react";
 
 interface Game{
     name: string,
@@ -11,9 +12,10 @@ interface Game{
 interface GameCardProps{
     game: Game,
     onTranslationComplete: (path: string) => void
+    onRemove: (executablePath: string) => void
 }
 
-export default function GameCardItem({game, onTranslationComplete}: GameCardProps){
+export default function GameCardItem({game, onTranslationComplete, onRemove}: GameCardProps){
     const [isTranslated, setIsTranslated] = useState<boolean>(game.isTranslated || false);
     const [isInstalling, setIsInstalling] = useState<boolean>(false);
     const [isRunning, setIsRunning] = useState<boolean>(false);
@@ -72,10 +74,29 @@ export default function GameCardItem({game, onTranslationComplete}: GameCardProp
             setIsRunning(false);
         }
     }
+    
+    const handleDelete = async (e: React.MouseEvent) => {
+        e.stopPropagation();
+        const question = await ask(`Are you sure, you want to remove ${game.name} from the library?`);
+        if (question){
+            const savedGames = localStorage.getItem('manualGames');
+            if (!savedGames) return;
+            const allGames : Game[] = JSON.parse(savedGames);
+
+            const updatedGames = allGames.filter(g => (g.executablePath !== game.executablePath));
+            localStorage.setItem('manualGames',JSON.stringify(updatedGames));
+
+            onRemove(game.executablePath);
+            await message(`${game.name} removed from the library!`);
+        }
+    };
 
     return (
         <div className={`GameCard ${isTranslated ? "translated" : "not-translated"}`}>
-            <img className="GameCover" src={`/assets/img/${game.name}.png`} alt={game.name} />
+            <div className={"deleteArea"}>
+                <CircleX onClick={handleDelete} className={"btn-delete"}></CircleX>
+                <img className="GameCover" src={`/assets/img/${game.name}.png`} alt={game.name} />
+            </div>
             <div className={`CardActions ${isTranslated ? "translated" : ""}`}>
                 {isTranslated ? (
                     isRunning ? (
